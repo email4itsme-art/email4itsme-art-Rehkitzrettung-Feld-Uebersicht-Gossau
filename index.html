@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Rehkitzrettung CH - Revier Gossau</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.min.css"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:#1a2a1a}
+#header{background:linear-gradient(135deg,#1a3a1a 0%,#2d5a2d 100%);color:#e8f5e9;padding:8px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:2px solid #4caf50;flex-wrap:wrap}
+#header h1{font-size:.92rem;font-weight:700;color:#a5d6a7}
+#header .sub{font-size:.66rem;color:#81c784}
+#controls{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.btn{padding:6px 11px;border:none;border-radius:5px;font-size:.74rem;font-weight:600;cursor:pointer}
+.btn-green{background:#4caf50;color:#fff}
+.btn-green.off{background:#556655;color:#aaa}
+.btn-red{background:#c62828;color:#fff}
+.btn-red.off{background:#556655;color:#aaa}
+.btn-print{background:#1565c0;color:#fff}
+.btn-layer{background:#795548;color:#fff}
+.btn-layer.osm{background:#e65100}
+#map{width:100%;height:calc(100vh - 54px)}
+.field-label{background:transparent!important;border:none!important;box-shadow:none!important}
+.field-label-inner{font-size:10px;font-weight:700;color:#111;text-shadow:1px 1px 0 rgba(255,255,255,.95),-1px -1px 0 rgba(255,255,255,.95),1px -1px 0 rgba(255,255,255,.95),-1px 1px 0 rgba(255,255,255,.95),0 1px 0 rgba(255,255,255,.95),0 -1px 0 rgba(255,255,255,.95),1px 0 0 rgba(255,255,255,.95),-1px 0 0 rgba(255,255,255,.95);line-height:1.2;text-align:center;pointer-events:none;max-width:110px;word-break:break-word;white-space:normal}
+.field-nr{background:transparent!important;border:none!important;box-shadow:none!important}
+.field-nr-inner{background:#c62828;color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;border:1.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5);pointer-events:none;white-space:nowrap;min-width:22px;padding:0 3px;border-radius:11px}
+@media print{#controls{display:none!important}#map{height:calc(100vh - 40px)}}
+</style>
+</head>
+<body>
+<div id="header">
+  <div>
+    <h1>&#127807; Rehkitzrettung CH &ndash; Revier Gossau</h1>
+    <div class="sub" id="mapLabel">Ansicht: Satellit (Esri)</div>
+  </div>
+  <div id="controls">
+    <button class="btn btn-layer" id="btnLayer" onclick="toggleLayer()">&#127759; Bergfex OSM</button>
+    <button class="btn btn-green" id="btnLabels" onclick="toggleLabels()">&#127991; Beschriftung aus</button>
+    <button class="btn btn-red" id="btnNr" onclick="toggleNr()">&#11093; Feld-Nr aus</button>
+    <button class="btn btn-print" onclick="window.print()">&#128424; Drucken</button>
+  </div>
+</div>
+<div id="map"></div>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.min.js"></script>
+<script>
+var POLYGONS = [{"name":"1 Helfenberg N - Chressbrunnen 4059","coords":[[47.4106734,9.2192281],[47.4107423,9.2189974],[47.4106479,9.2186434],[47.4104701,9.2183],[47.4104011,9.2181767],[47.4096859,9.2184985],[47.4093664,9.2201615],[47.4100344,9.2203868],[47.4102777,9.2202098],[47.4102704,9.2198879],[47.4103466,9.2196412],[47.4106734,9.2192281]],"fill":"#c2185b","opacity":0.17,"styleId":"poly-C2185B-1200-43"},{"name":"21 Helfenberg N Chressbrunnen 4059 (1.68ha, 0.984 km, 5&#39;)","coords":[[47.4079798,9.2183527],[47.4079634,9.2186209],[47.4078854,9.2190044],[47.4080288,9.2190903],[47.4084771,9.2194711],[47.4085752,9.2196804],[47.4087113,9.2198788],[47.4093539,9.2201524],[47.4096534,9.218586],[47.4081831,9.2183419],[47.4079798,9.2183527]],"fill":"#c2185b","opacity":0.3,"styleId":"poly-C2185B-1200-77-nodesc"},{"name":"2 Helfenberg N - Espel 4718","coords":[[47.4078671,9.2235035],[47.4080522,9.2236323],[47.4083245,9.2232675],[47.4086004,9.2232675],[47.4089562,9.2225379],[47.4088981,9.2224467],[47.4088654,9.2221732],[47.4086694,9.2218781],[47.408379,9.2218513],[47.4080631,9.2220766],[47.4076855,9.2221893],[47.4075875,9.2221195],[47.4074604,9.2218084],[47.4073588,9.2216796],[47.4070865,9.221626],[47.4069449,9.221685],[47.4067743,9.2226077],[47.4068505,9.2227901],[47.4077908,9.2233319],[47.4078671,9.2235035]],"fill":"#c2185b","opacity":0.12,"styleId":"poly-C2185B-1200-31"},{"name":"20 Helfenberg N - Espel 1997-2010","coords":[[47.4056286,9.2251505],[47.4055051,9.2246516],[47.4053672,9.2234392],[47.40532,9.2229993],[47.4047608,9.2233427],[47.4048298,9.2242546],[47.404661,9.2246838],[47.4042489,9.2245711],[47.4039439,9.2248903],[47.4039621,9.2251156],[47.4040583,9.2251639],[47.4041309,9.2251263],[47.4045049,9.2251961],[47.4049024,9.2253811],[47.4051185,9.2256145],[47.4052219,9.225931],[47.4052455,9.2262475],[47.4050749,9.2269744],[47.4053817,9.2271004],[47.4056976,9.2252122],[47.4056286,9.2251505]],"fill":"#c2185b","opacity":0.3,"styleId":"poly-C2185B-1200-77-nodesc"},{"name":"3 Helfenberg S - 2014 A Schiessstand","coords":[[47.4052826,9.221603],[47.4058635,9.2218498],[47.4058962,9.2216781],[47.4058853,9.2203424],[47.4062011,9.2196182],[47.4061939,9.2194734],[47.4056928,9.219232],[47.4056002,9.2190683],[47.4045927,9.2224881],[47.4050684,9.2227081],[47.4052826,9.221603]],"fill":"#c2185b","opacity":0.13,"styleId":"poly-C2185B-1200-33"},{"name":"5a Helfenberg S 2014 B -  Schiessstand","coords":[[47.4041516,9.22156],[47.4048959,9.2195028],[47.4043513,9.2201439],[47.4040027,9.2203585],[47.4036252,9.2204228],[47.4041516,9.22156]],"fill":"#c2185b","opacity":0.17,"styleId":"poly-C2185B-1200-43"},{"name":"5b Helfenberg S 2018","coords":[[47.4041516,9.22156],[47.4036252,9.2204228],[47.403432,9.2205338],[47.4026223,9.2205231],[47.4024662,9.2208772],[47.4027886,9.2221048],[47.4037297,9.2227494],[47.4041516,9.22156]],"fill":"#c2185b","opacity":0.15,"styleId":"poly-C2185B-1200-38-nodesc"},{"name":"4 Helfenberg S 2014 C 80m - Schiessstand","coords":[[47.4056002,9.2190683],[47.4054598,9.2189245],[47.4051838,9.2192679],[47.4048959,9.2195028],[47.4032911,9.2240062],[47.4041309,9.2238383],[47.4056002,9.2190683]],"fill":"#f57c00","opacity":0.15,"styleId":"poly-F57C00-1200-38"},{"name":"6 Helfenberg S - Oberhof 2021","coords":[[47.4032548,9.2240652],[47.4024706,9.2209164],[47.4020276,9.2218444],[47.401679,9.2229065],[47.4017661,9.2231962],[47.4019186,9.2236897],[47.401817,9.2241082],[47.4015192,9.2244837],[47.4015047,9.2249665],[47.4016717,9.2251703],[47.402899,9.2250201],[47.4032548,9.2240652]],"fill":"#c2185b","opacity":0.17,"styleId":"poly-C2185B-1200-43"},{"name":"7 Ebni 2000-2001 A - Ebni S","coords":[[47.4027704,9.2251805],[47.4016521,9.22532],[47.4013435,9.2259261],[47.4012781,9.2261568],[47.4012273,9.2266772],[47.4012926,9.226999],[47.4012055,9.2273638],[47.4010748,9.2274389],[47.4009804,9.2276374],[47.4009223,9.227734],[47.4009586,9.2279485],[47.400886,9.2281363],[47.4009332,9.2282328],[47.4008061,9.2286995],[47.401525,9.2283616],[47.4018373,9.2282811],[47.4027704,9.2251805]],"fill":"#c2185b","opacity":0.16,"styleId":"poly-C2185B-1200-41"},{"name":"8 Ebni 2000-2001 B 80m - Ebni","coords":[[47.4018736,9.2282221],[47.4027196,9.2279968],[47.4035184,9.2250625],[47.4028285,9.2251698],[47.4018736,9.2282221]],"fill":"#f57c00","opacity":0.16,"styleId":"poly-F57C00-1200-41"},{"name":"9 Ebni 2004 A - Baumgarten","coords":[[47.4017619,9.2284528],[47.4008034,9.2287639],[47.4007416,9.2292521],[47.4007235,9.229531],[47.4008142,9.229928],[47.4007925,9.2303625],[47.4008651,9.2305986],[47.4009667,9.2308614],[47.4017619,9.2284528]],"fill":"#c2185b","opacity":0.13,"styleId":"poly-C2185B-1200-33"},{"name":"10 Ebni 2004 B 80m - Baumgarten","coords":[[47.4024214,9.2281261],[47.4021164,9.2281851],[47.4017678,9.2283997],[47.4009667,9.2308614],[47.4010162,9.2312857],[47.4009146,9.2317042],[47.4007984,9.2318866],[47.4008202,9.2322191],[47.4007911,9.2328414],[47.4012995,9.2329702],[47.4015754,9.2325088],[47.4019748,9.2323586],[47.4020111,9.2320206],[47.4014883,9.2314789],[47.4024214,9.2281261]],"fill":"#f57c00","opacity":0.16,"styleId":"poly-F57C00-1200-41"},{"name":"11 Rüti - Büelen 1939 A - Büelen N","coords":[[47.4015443,9.2341365],[47.4014244,9.2341848],[47.401744,9.2398604],[47.4021434,9.2403861],[47.4023104,9.2401393],[47.4020417,9.2357834],[47.4016641,9.2348876],[47.4015951,9.2345979],[47.4015443,9.2341365]],"fill":"#c2185b","opacity":0.16,"styleId":"poly-C2185B-1200-41"},{"name":"12 Rüti - Büelen 1939 B - Büelen S","coords":[[47.4008913,9.2347943],[47.4008077,9.2351859],[47.4007569,9.2353576],[47.4007787,9.2356365],[47.4008295,9.2359047],[47.4008731,9.2361944],[47.4008005,9.2364573],[47.4007642,9.2367362],[47.400608,9.236924],[47.4002667,9.2374551],[47.4002449,9.2376428],[47.400343,9.2378359],[47.4006044,9.238072],[47.4006879,9.2382114],[47.4007242,9.2384636],[47.4011127,9.2390107],[47.4008913,9.2347943]],"fill":"#c2185b","opacity":0.24,"styleId":"poly-C2185B-1200-61"},{"name":"13 Rüti - Büelen 1939 C 80m - Büelen","coords":[[47.4012822,9.2330889],[47.4008974,9.2330889],[47.4008102,9.233518],[47.4008913,9.2347943],[47.4011127,9.2390107],[47.4017252,9.2397837],[47.4013839,9.2337112],[47.4012822,9.2330889]],"fill":"#f57c00","opacity":0.3,"styleId":"poly-F57C00-1200-77"},{"name":"14 Rüti - Grüenentan A - Grünentan N","coords":[[47.4022921,9.2423588],[47.4021832,9.240492],[47.4017679,9.239983],[47.4018229,9.2409761],[47.4018642,9.2418298],[47.4019055,9.2427102],[47.401969,9.2442257],[47.4022336,9.244183],[47.4025495,9.244065],[47.4028073,9.2435929],[47.4032031,9.2437217],[47.4035335,9.242917],[47.4030106,9.2423055],[47.4027565,9.2424449],[47.4022921,9.2423588]],"fill":"#c2185b","opacity":0.11,"styleId":"poly-C2185B-1200-28"},{"name":"15 Rüti - Grünentan B 1947 80m","coords":[[47.4017679,9.239983],[47.4008127,9.2386283],[47.4006457,9.2388536],[47.4009797,9.2392827],[47.4012775,9.2408062],[47.4012411,9.2410637],[47.4013283,9.2412783],[47.401154,9.2421044],[47.4012629,9.2425336],[47.4013936,9.2430485],[47.4015171,9.2434241],[47.4015534,9.2436279],[47.4016696,9.2434884],[47.4019092,9.2444433],[47.401969,9.2442257],[47.4017679,9.239983]],"fill":"#f57c00","opacity":0.19,"styleId":"poly-F57C00-1200-48"},{"name":"16 Hochschoren - Muelt 1898","coords":[[47.4026643,9.2463146],[47.4034196,9.2459015],[47.4035285,9.2453919],[47.4032743,9.2443083],[47.4033433,9.2442064],[47.4032525,9.2437933],[47.4030129,9.2438523],[47.4025481,9.2441742],[47.4024755,9.2443083],[47.4026934,9.2448501],[47.4023012,9.2456333],[47.4026643,9.2463146]],"fill":"#c2185b","opacity":0.12,"styleId":"poly-C2185B-1200-31"},{"name":"17 Hochschoren A 1903","coords":[[47.4027706,9.2465428],[47.4021643,9.2460171],[47.4022804,9.2484257],[47.4025673,9.2493216],[47.4029158,9.2494879],[47.4029195,9.2486403],[47.4029086,9.246634],[47.4027706,9.2465428]],"fill":"#c2185b","opacity":0.21,"styleId":"poly-C2185B-1200-54"},{"name":"18 Hochschoren B1903","coords":[[47.401547,9.2459247],[47.401294,9.2462412],[47.4010689,9.2463807],[47.4007566,9.2465309],[47.400517,9.2466275],[47.4007421,9.2472336],[47.4010217,9.247695],[47.4013775,9.2486767],[47.4015809,9.2492936],[47.40157,9.2495672],[47.401737,9.249653],[47.401547,9.2459247]],"fill":"#c2185b","opacity":0.22,"styleId":"poly-C2185B-1200-56"},{"name":"19 Hochschoren C 1903","coords":[[47.4021643,9.2460171],[47.4017225,9.2456404],[47.401547,9.2459247],[47.4017588,9.25005],[47.4015336,9.2503182],[47.4016063,9.2504898],[47.4022744,9.2497603],[47.4023034,9.2495242],[47.4021643,9.2460171]],"fill":"#f57c00","opacity":0.18,"styleId":"poly-F57C00-1200-46"},{"name":"26 Nutzenbuech W 2200-01-2199 B - Teich N","coords":[[47.4393492,9.2146684],[47.4386489,9.2140676],[47.4385817,9.2170998],[47.4393782,9.2168249],[47.4392367,9.2156045],[47.4393492,9.2146684]],"fill":"#ff5252","opacity":0.2,"styleId":"poly-FF5252-1200-51"},{"name":"25 Nutzenbuech W 2200-01-2199A - Teich S","coords":[[47.4368908,9.2169979],[47.4369852,9.217706],[47.4379867,9.2173198],[47.4385273,9.217132],[47.4386107,9.2140368],[47.4381245,9.2136183],[47.4375658,9.2135754],[47.437602,9.2144445],[47.4376819,9.2147449],[47.4375803,9.2154315],[47.4371811,9.2160109],[47.4369515,9.2157752],[47.4368908,9.2169979]],"fill":"#ff5252","opacity":0.18,"styleId":"poly-FF5252-1200-46"},{"name":"27 Nutzenbuech West - 2210 A - Moos","coords":[[47.435387,9.2162171],[47.436839,9.2169447],[47.4369515,9.2157752],[47.4363927,9.2155767],[47.4359682,9.2152388],[47.4360226,9.2155553],[47.4359972,9.2157216],[47.4358992,9.2158074],[47.4354457,9.2156518],[47.435387,9.2162171]],"fill":"#ff5252","opacity":0.19,"styleId":"poly-FF5252-1200-48"},{"name":"28 Nutzenbuech West - 2210 B - Eiche W","coords":[[47.435398,9.2156424],[47.4352239,9.2154171],[47.4350823,9.2156907],[47.4349481,9.2156692],[47.4346977,9.2159804],[47.4342441,9.2170479],[47.4339611,9.2181261],[47.435057,9.2181315],[47.4352239,9.2183836],[47.435398,9.2156424]],"fill":"#ff5252","opacity":0.19,"styleId":"poly-FF5252-1200-48"},{"name":"29 Nutzenbuech West - 2210 C - Eiche O","coords":[[47.4352198,9.2184697],[47.4350438,9.2181773],[47.4337992,9.2181586],[47.4338137,9.2186843],[47.4335234,9.2187594],[47.4333347,9.2189954],[47.4330662,9.2190383],[47.4330299,9.2203097],[47.4349822,9.2202722],[47.4352198,9.2184697]],"fill":"#ff5252","opacity":0.16,"styleId":"poly-FF5252-1200-41"},{"name":"30 Nutzenbuech Ost - 5001-5002 - Kies W+O","coords":[[47.4322746,9.2184535],[47.4320789,9.2181373],[47.430141,9.2193175],[47.4300902,9.2195535],[47.4302209,9.2197037],[47.4302209,9.2201329],[47.4317559,9.2200882],[47.431745,9.2198754],[47.4322746,9.2184535]],"fill":"#ffea00","opacity":0.07,"styleId":"poly-FFEA00-1200-18"},{"name":"31 Nutzenbuech Ost - 5003 A - Nutzi W","coords":[[47.4317559,9.2200882],[47.4299741,9.220208],[47.429662,9.2210555],[47.4292048,9.2209483],[47.4289943,9.2214955],[47.4308284,9.2216118],[47.4317559,9.2200882]],"fill":"#ffea00","opacity":0.04,"styleId":"poly-FFEA00-1200-10"},{"name":"32 Nutzenbuech Ost 5003 B - Nutzi O","coords":[[47.4308302,9.2216118],[47.4289889,9.2214955],[47.4285295,9.2228349],[47.4302949,9.2230387],[47.4308302,9.2216118]],"fill":"#ffea00","opacity":0.16,"styleId":"poly-FFEA00-1200-41"},{"name":"33 Nutzenbuech Ost - 5004 A - Radmoos W","coords":[[47.4299496,9.2252411],[47.4302862,9.2230833],[47.4285352,9.2228634],[47.4281125,9.2246336],[47.4299496,9.2252411]],"fill":"#ffea00","opacity":0.06,"styleId":"poly-FFEA00-1200-15"},{"name":"34 Nutzenbuech Ost - 5004 B - Radmoos O","coords":[[47.4299496,9.2252411],[47.4281125,9.2246336],[47.42778,9.2260697],[47.429776,9.2268689],[47.4299496,9.2252411]],"fill":"#ffff8d","opacity":0.16,"styleId":"poly-FFFF8D-1200-41"},{"name":"35 Nutzenbuech Ost - 5016 - Waldau","coords":[[47.4270526,9.2215348],[47.4266631,9.2223669],[47.4268083,9.2237402],[47.4272438,9.2240889],[47.4278789,9.2246415],[47.4286228,9.2221899],[47.428445,9.2219539],[47.4279188,9.2216964],[47.4270526,9.2215348]],"fill":"#ffff8d","opacity":0.11,"styleId":"poly-FFFF8D-1200-28"},{"name":"36 Rüeggetschwil Ebnet - 2233 A - Ebnet W","coords":[[47.4395907,9.2246792],[47.4407505,9.2244293],[47.4409627,9.224491],[47.4415433,9.2245178],[47.4415506,9.2230238],[47.441449,9.2218705],[47.4413582,9.2220019],[47.4410898,9.2221092],[47.440912,9.2220985],[47.4407378,9.2220395],[47.4406653,9.2220475],[47.4405927,9.2220985],[47.439685,9.2233264],[47.4392248,9.223794],[47.4395907,9.2246792]],"fill":"#fbc02d","opacity":0.09,"styleId":"poly-FBC02D-1200-23"},{"name":"37 Rüeggetschwil Ebnet - 2233 B - Ebnet O","coords":[[47.4392248,9.223794],[47.4387308,9.224116],[47.4377004,9.223998],[47.4376131,9.22473],[47.4379144,9.224867],[47.4380596,9.2246578],[47.4383063,9.2246095],[47.4384587,9.2248241],[47.4388179,9.2250333],[47.4389776,9.224926],[47.4391953,9.2249904],[47.4395907,9.2246792],[47.4392248,9.223794]],"fill":"#fbc02d","opacity":0.09,"styleId":"poly-FBC02D-1200-23"},{"name":"38 Rüeggschwil 2232 - Weingarten","coords":[[47.4369346,9.2244135],[47.4367896,9.2248241],[47.4369202,9.224926],[47.4370291,9.2254893],[47.43704,9.2261169],[47.437548,9.2266319],[47.4386002,9.225559],[47.4380015,9.2252318],[47.4369346,9.2244135]],"fill":"#f57c00","opacity":0.11,"styleId":"poly-F57C00-1200-28"},{"name":"39 Rüeggetschwil Junggetsschwil - 2252 A","coords":[[47.441457,9.2218452],[47.44155,9.2230055],[47.4415573,9.224529],[47.4422074,9.2244531],[47.4427196,9.2242806],[47.4421028,9.2212873],[47.4416529,9.2215823],[47.441457,9.2218452]],"fill":"#fbc02d","opacity":0.3,"styleId":"poly-FBC02D-1200-77-nodesc"},{"name":"40 Rüeggetschwil Junggetsschwil - 2252 B","coords":[[47.4421028,9.2212873],[47.4427196,9.2242806],[47.4432928,9.2238193],[47.4437136,9.2232506],[47.4439059,9.2227303],[47.4438588,9.2220812],[47.4438297,9.221711],[47.4438842,9.2210727],[47.4435903,9.2204397],[47.4434089,9.2203807],[47.4431386,9.2203672],[47.4428937,9.2203967],[47.4426869,9.220504],[47.4424511,9.2206355],[47.4422769,9.2210351],[47.4421028,9.2212873]],"fill":"#fbc02d","opacity":0.3,"styleId":"poly-FBC02D-1200-77-nodesc"},{"name":"41 Rüeggetschwil - Bürlisacker 3999","coords":[[47.4399902,9.2208079],[47.4389634,9.2223421],[47.439513,9.2234177],[47.4397217,9.2232057],[47.4406614,9.2219773],[47.4405707,9.220942],[47.4399902,9.2208079]],"fill":"#ff5252","opacity":0.3,"styleId":"poly-FF5252-1200-77-nodesc"},{"name":"42 Rüeggetsschwil - Bürlisacker 869 A","coords":[[47.4420901,9.2212309],[47.4395032,9.2173497],[47.4394369,9.2187445],[47.4398624,9.2192782],[47.4394415,9.2206301],[47.4399911,9.2208079],[47.4405748,9.2209371],[47.4406701,9.2219778],[47.4410742,9.2220463],[47.4413282,9.2219819],[47.4415967,9.2215313],[47.4420901,9.2212309]],"fill":"#ff5252","opacity":0.3,"styleId":"poly-FF5252-1200-77-nodesc"},{"name":"43 Rüeggetsschwil - Bürlisacker 869 B","coords":[[47.4420901,9.2212309],[47.4414403,9.2178196],[47.4395032,9.2173497],[47.4420901,9.2212309]],"fill":"#ff5252","opacity":0.3,"styleId":"poly-FF5252-1200-77-nodesc"},{"name":"44 Arnegg - Herstwinkel 2339","coords":[[47.4476856,9.2457187],[47.4458426,9.2449516],[47.4456358,9.2453057],[47.4462997,9.2454934],[47.4464195,9.2464107],[47.4467569,9.2467004],[47.4476856,9.2457187]],"fill":"#f9a825","opacity":0.3,"styleId":"poly-F9A825-1200-77"},{"name":"45 Arnegg - Hintereggen 2344","coords":[[47.4456358,9.2453057],[47.4450445,9.2453915],[47.4455669,9.246164],[47.4458172,9.2474622],[47.4462635,9.2473334],[47.4466117,9.2468828],[47.4464195,9.2464107],[47.4462997,9.2454934],[47.4456358,9.2453057]],"fill":"#ff5252","opacity":0.3,"styleId":"poly-FF5252-1200-77-nodesc"},{"name":"46 Arnegg - Loch","coords":[[47.4583343,9.2495115],[47.4579314,9.248159],[47.4574744,9.2486418],[47.4570645,9.2492372],[47.4566184,9.2500204],[47.4563101,9.2502779],[47.4558023,9.2500043],[47.4554432,9.2502296],[47.4555266,9.2506802],[47.4561106,9.2507929],[47.4564298,9.2510021],[47.4568759,9.2512811],[47.4583343,9.2495115]],"fill":"#ff5252","opacity":0.3,"styleId":"poly-FF5252-1200-77-nodesc"},{"name":"47 Ruedlen Nord","coords":[[47.4023604,9.2877103],[47.4023785,9.2880027],[47.4022968,9.2882628],[47.4019827,9.2883326],[47.4018085,9.2882601],[47.4017994,9.2880536],[47.4016868,9.2879356],[47.4014563,9.2886759],[47.4016886,9.2886973],[47.402128,9.2888207],[47.4024384,9.2890004],[47.4023912,9.2893384],[47.402816,9.2898561],[47.4033207,9.2885257],[47.4031247,9.2882119],[47.4029449,9.2880295],[47.4026998,9.2878766],[47.4023604,9.2877103]],"fill":"#e65100","opacity":0.3,"styleId":"poly-E65100-1200-77-nodesc"},{"name":"48 Ruedlen Süd","coords":[[47.402059,9.2860304],[47.401587,9.2859929],[47.4013147,9.2859017],[47.4010351,9.286186],[47.4009806,9.28676],[47.4008572,9.2870497],[47.4007846,9.287334],[47.4007156,9.2876505],[47.4007119,9.2881011],[47.4006829,9.288423],[47.4006647,9.2888789],[47.4007047,9.2893564],[47.4010569,9.2890184],[47.4013183,9.2885839],[47.401558,9.2879348],[47.4017577,9.2872213],[47.402059,9.2860304]],"fill":"#fbc02d","opacity":0.3,"styleId":"poly-FBC02D-1200-77-nodesc"},{"name":"49a Rueggetschwil Tobel Ost","coords":[[47.4391527,9.2263079],[47.438202,9.2267049],[47.4379952,9.2263669],[47.437548,9.2266319],[47.4376795,9.2285395],[47.4393667,9.2291725],[47.4392905,9.2270535],[47.4391527,9.2263079]],"fill":"#ffff8d","opacity":0.3,"styleId":"poly-FFFF8D-1200-77-nodesc"},{"name":"49b Rueggetschwil Tobel Ost","coords":[[47.4392905,9.2270535],[47.4393667,9.2291725],[47.4409632,9.2291671],[47.4405967,9.2269355],[47.4392905,9.2270535]],"fill":"#fbc02d","opacity":0.3,"styleId":"poly-FBC02D-1200-77-nodesc"},{"name":"49c Rueggetschwil Tobel Ost","coords":[[47.4405967,9.2269355],[47.4409632,9.2291671],[47.4423528,9.2291081],[47.4424398,9.2280084],[47.4423201,9.2269248],[47.4413079,9.2270375],[47.4411555,9.2269355],[47.4405967,9.2269355]],"fill":"#f57c00","opacity":0.3,"styleId":"poly-F57C00-1200-77-nodesc"},{"name":"49d Rueggetschwil Tobel Ost","coords":[[47.4423201,9.2269248],[47.4424398,9.2280084],[47.4423528,9.2291081],[47.4433686,9.2291403],[47.4434194,9.2284751],[47.4434158,9.2271018],[47.4432344,9.2271984],[47.4429623,9.2271555],[47.4425959,9.226957],[47.4424435,9.2269087],[47.4423201,9.2269248]],"fill":"#ff5252","opacity":0.3,"styleId":"poly-FF5252-1200-77-nodesc"},{"name":"49e Rueggetschwil Tobel Ost","coords":[[47.4434158,9.2271018],[47.4434194,9.2284751],[47.4433686,9.2291403],[47.4438983,9.2291671],[47.4440507,9.2286843],[47.4442212,9.2278689],[47.4444171,9.2275954],[47.4444716,9.2273486],[47.4443845,9.2270643],[47.4443228,9.2268658],[47.4441995,9.2268121],[47.4440543,9.2269141],[47.4439056,9.2269409],[47.4436444,9.2266351],[47.4435328,9.2268685],[47.4434158,9.2271018]],"fill":"#9c27b0","opacity":0.3,"styleId":"poly-9C27B0-1200-77-nodesc"},{"name":"50 Sommersbüel","coords":[[47.4281359,9.2446596],[47.4283174,9.2435277],[47.4277022,9.2431562],[47.4274628,9.2434875],[47.4268675,9.2431549],[47.4268176,9.2433722],[47.4267677,9.2435894],[47.4267496,9.2438067],[47.4267623,9.2441285],[47.4267941,9.2444168],[47.427167,9.2443807],[47.427451,9.2444089],[47.4276714,9.2444665],[47.4278747,9.244563],[47.4281359,9.2446596]],"fill":"#c2185b","opacity":0.3,"styleId":"poly-C2185B-1200-77-nodesc"},{"name":"51 Schoretshueb","coords":[[47.4031616,9.2899715],[47.4023846,9.292313],[47.4031362,9.2918571],[47.4036045,9.2917042],[47.4041328,9.2900198],[47.4038532,9.2900707],[47.4034902,9.2898776],[47.4031616,9.2899715]],"fill":"#ff5252","opacity":0.3,"styleId":"poly-FF5252-1200-77-nodesc"}];
+var POINTS = [{"name":"1 Helfenberg N - Chressbrunnen 4059","lat":47.409704,"lng":9.2185754,"styleId":"icon-1899-C2185B-nodesc"},{"name":"2 Helfenberg N - Espel 4718","lat":47.4078332,"lng":9.2233968,"styleId":"icon-1899-C2185B-nodesc"},{"name":"3 Helfenberg S - 2014 A - Schiessstand","lat":47.4052676,"lng":9.2216207,"styleId":"icon-1899-C2185B-nodesc"},{"name":"4 Helfenberg S 2014 C 80m - Schiessstand","lat":47.402835,"lng":9.2222059,"styleId":"icon-1899-F57C00-nodesc"},{"name":"5a+b Helfenberg S 2014 B + 2018 - Schiessstand","lat":47.4027844,"lng":9.2220984,"styleId":"icon-1899-C2185B-nodesc"},{"name":"6 Helfenberg S - Oberhof 2021","lat":47.4027795,"lng":9.2222926,"styleId":"icon-1899-C2185B-nodesc"},{"name":"7 Ebni 2000-2001 A - Ebni Süd","lat":47.4027813,"lng":9.2251447,"styleId":"icon-1899-C2185B-nodesc"},{"name":"8 Ebni 2000-2001 B - Ebni","lat":47.4028553,"lng":9.2250919,"styleId":"icon-1899-F57C00-nodesc"},{"name":"9 Ebni 2004 A - Baumgarten","lat":47.4009606,"lng":9.2307157,"styleId":"icon-1899-C2185B-nodesc"},{"name":"11 Rüti - Büelen 1939 A - Büelen N","lat":47.4024614,"lng":9.2367697,"styleId":"icon-1899-C2185B-nodesc"},{"name":"10 Ebni 2004 B - Baumgarten","lat":47.4019271,"lng":9.232313,"styleId":"icon-1899-F57C00-nodesc"},{"name":"12 Rüti - Büelen 1939 B - Büelen S","lat":47.4007642,"lng":9.2367362,"styleId":"icon-1899-C2185B-nodesc"},{"name":"13 Rüti - Büelen 1939 C 80m - Büelen","lat":47.4007075,"lng":9.2368511,"styleId":"icon-1899-F57C00-nodesc"},{"name":"14 Rüti - Grünentan A - Grünentan N","lat":47.4022807,"lng":9.2424328,"styleId":"icon-1899-C2185B-nodesc"},{"name":"15 Rüti - Grünentan B 1947 80m","lat":47.4022607,"lng":9.2424906,"styleId":"icon-1899-F57C00-nodesc"},{"name":"16 Hochschoren - Muelt 1898","lat":47.4032924,"lng":9.2444263,"styleId":"icon-1899-C2185B-nodesc"},{"name":"17 Hochschoren A 1903","lat":47.4026141,"lng":9.2492614,"styleId":"icon-1899-C2185B-nodesc"},{"name":"18 Hochschoren B 1903","lat":47.4017036,"lng":9.2488389,"styleId":"icon-1899-C2185B-nodesc"},{"name":"19 Hochschoren C 80m","lat":47.4026302,"lng":9.2489878,"styleId":"icon-1899-F57C00-nodesc"},{"name":"20 Helfenberg N - Espel 1997-2010","lat":47.4053402,"lng":9.2229675,"styleId":"icon-1899-C2185B-nodesc"},{"name":"21 Helfenberg N - Chressbrunnen 4059 B","lat":47.4096459,"lng":9.2185566,"styleId":"icon-1899-A52714-nodesc"},{"name":"25+26 Nutzenbuech West - 2200-2201-2199 A + B - Teich S+N","lat":47.4369704,"lng":9.2172295,"styleId":"icon-1899-FF5252-nodesc"},{"name":"27 Nutzenbuech West - 2210 A - Moos","lat":47.4369001,"lng":9.217239,"styleId":"icon-1899-FF5252-nodesc"},{"name":"28 Nutzenbuech West - 2210 B - Eiche W","lat":47.4352419,"lng":9.218312,"styleId":"icon-1899-FF5252-nodesc"},{"name":"29 Nutzenbuech West - 2210 C - Eiche O","lat":47.4352389,"lng":9.2184548,"styleId":"icon-1899-FF5252-nodesc"},{"name":"30 Nutzenbuech Ost - 5001-5002 - Kies W+O","lat":47.4317543,"lng":9.2200715,"styleId":"icon-1899-FFEA00-nodesc"},{"name":"31+32 Nutzenbuech Ost - 5003 A+B - Nutzi W+O","lat":47.4317559,"lng":9.2201418,"styleId":"icon-1899-FFEA00-nodesc"},{"name":"33+34 Nutzenbuech Ost - 5004 A+B - Radmoos W+O","lat":47.4298407,"lng":9.2268397,"styleId":"icon-1899-FFEA00-nodesc"},{"name":"35 Nutzenbuech Ost - 5016 - Waldau","lat":47.4264211,"lng":9.223061,"styleId":"icon-1899-FFEA00-nodesc"},{"name":"36+37 Rüeggetschwil - Ebnet 2233 A + B - Ebnet W+O","lat":47.4392248,"lng":9.223794,"styleId":"icon-1899-F57C00-nodesc"},{"name":"39+40 Rüeggetschwil Junggetsschwil - 2252 A + B","lat":47.4421236,"lng":9.2213025,"styleId":"icon-1899-F57C00-nodesc"},{"name":"38 Rüeggetschwil - 2232 - Weingarten","lat":47.4369419,"lng":9.2243894,"styleId":"icon-1899-F57C00-nodesc"},{"name":"41+42 Rüeggetschwil - Bürlisacker 869 + 3999","lat":47.4406469,"lng":9.2218056,"styleId":"icon-1899-FF5252-nodesc"},{"name":"44 Arnegg - Herbstwinkel 2339","lat":47.4458335,"lng":9.2449798,"styleId":"icon-1899-F9A825-nodesc"},{"name":"45 Arnegg - Hintereggen 2344","lat":47.4456404,"lng":9.2453245,"styleId":"icon-1899-A52714-nodesc"},{"name":"46 Arnegg - Loch","lat":47.4568037,"lng":9.2512818,"styleId":"icon-1899-C2185B-nodesc"},{"name":"47 Ruedlen Nord","lat":47.4022577,"lng":9.2882803,"styleId":"icon-1899-E65100-nodesc"},{"name":"48 Ruedlen Süd","lat":47.4017275,"lng":9.287146,"styleId":"icon-1899-FBC02D-nodesc"},{"name":"49e Rueggetschwil Tobel Ost","lat":47.4439083,"lng":9.2292717,"styleId":"icon-1899-9C27B0-nodesc"},{"name":"49d Rueggetschwil Tobel Ost","lat":47.4418162,"lng":9.2281558,"styleId":"icon-1899-E65100-nodesc"},{"name":"49c Rueggetschwil Tobel Ost","lat":47.4418087,"lng":9.2281139,"styleId":"icon-1899-F57C00-nodesc"},{"name":"49b Rueggetschwil Tobel Ost","lat":47.4393796,"lng":9.2303025,"styleId":"icon-1899-FBC02D-nodesc"},{"name":"49a Rueggetschwil Tobel Ost","lat":47.4393306,"lng":9.2302515,"styleId":"icon-1899-FFEA00-nodesc"},{"name":"50 Sommersbüel","lat":47.4269139,"lng":9.2432061,"styleId":"icon-1899-C2185B-nodesc"},{"name":"51 Schoretshueb","lat":47.4040898,"lng":9.2906046,"styleId":"icon-1899-FF5252-nodesc"},{"name":"44 Arnegg - Herbstwinkel 2339","lat":47.4458062,"lng":9.2449394,"styleId":"icon-ci-10-nodesc"},{"name":"44 Arnegg - Herbstwinkel 2339","lat":47.4458062,"lng":9.2449394,"styleId":"icon-ci-11-nodesc"}];
+var POWERLINE = [[47.4024906,9.2579207],[47.4012125,9.2316565],[47.4067022,9.2147479]];
+
+// Base layers
+var satellite = L.tileLayer(
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  {attribution: 'Tiles &copy; Esri', maxZoom: 19}
+);
+var satLabels = L.tileLayer(
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+  {maxZoom: 19, opacity: 0.55}
+);
+var bergfex = L.tileLayer(
+  'https://tiles.bergfex.at/styles/bergfex-osm/{z}/{x}/{y}.jpeg',
+  {attribution: 'Karte &copy; <a href="https://www.bergfex.at/">bergfex</a> | &copy; OSM', maxZoom: 18}
+);
+var bergfexSlope = L.tileLayer(
+  'https://tiles.bergfex.at/data/europe-slope-11-15/{z}/{x}/{y}.png',
+  {maxZoom: 15, opacity: 0.45}
+);
+
+var map = L.map('map').setView([47.4198, 9.265], 12);
+satellite.addTo(map);
+satLabels.addTo(map);
+var isSatellite = true;
+
+function toggleLayer() {
+  var btn = document.getElementById('btnLayer');
+  var lbl = document.getElementById('mapLabel');
+  if (isSatellite) {
+    map.removeLayer(satellite);
+    map.removeLayer(satLabels);
+    bergfex.addTo(map);
+    bergfexSlope.addTo(map);
+    btn.innerHTML = '&#128760; Satellit';
+    btn.classList.add('osm');
+    lbl.textContent = 'Ansicht: Bergfex OSM';
+  } else {
+    map.removeLayer(bergfex);
+    map.removeLayer(bergfexSlope);
+    satellite.addTo(map);
+    satLabels.addTo(map);
+    btn.innerHTML = '&#127759; Bergfex OSM';
+    btn.classList.remove('osm');
+    lbl.textContent = 'Ansicht: Satellit (Esri)';
+  }
+  isSatellite = !isSatellite;
+}
+
+// Polygons
+POLYGONS.forEach(function(p) {
+  L.polygon(p.coords.map(function(c) { return [c[0], c[1]]; }), {
+    color: p.fill, weight: 1.8, opacity: 0.9,
+    fillColor: p.fill, fillOpacity: Math.max(p.opacity, 0.18)
+  }).bindPopup('<b>' + p.name + '</b><br><small>Maehfeld</small>').addTo(map);
+});
+
+// Power line
+L.polyline(POWERLINE, {color: '#FFD600', weight: 3.5, opacity: 0.95, dashArray: '8,4'})
+  .bindPopup('<b>Hochspannungsleitung</b><br><small>60m + normale Stromleitung daneben!</small>')
+  .addTo(map);
+
+// Start points
+var dropIcon = L.divIcon({
+  html: '<svg width="14" height="18" viewBox="0 0 14 18"><path d="M7 0 C3.13 0 0 3.13 0 7 C0 12.25 7 18 7 18 C7 18 14 12.25 14 7 C14 3.13 10.87 0 7 0Z" fill="#e53935" stroke="#b71c1c" stroke-width="1"/><circle cx="7" cy="7" r="2.5" fill="rgba(255,255,255,0.6)"/></svg>',
+  className: '', iconSize: [14, 18], iconAnchor: [7, 18], popupAnchor: [0, -18]
+});
+POINTS.forEach(function(p) {
+  L.marker([p.lat, p.lng], {icon: dropIcon})
+    .bindPopup('<b>' + p.name + '</b><br><small>Startpunkt</small>')
+    .addTo(map);
+});
+
+// Helper: extract field number from name (e.g. "49a", "21", "1")
+function extractNr(name) {
+  var m = name.match(/^(\d+[a-e]?)/);
+  return m ? m[1] : '';
+}
+
+// Helper: centroid
+function centroid(coords) {
+  var lat = 0, lng = 0;
+  coords.forEach(function(c) { lat += c[0]; lng += c[1]; });
+  return [lat / coords.length, lng / coords.length];
+}
+
+// Helper: shorten label (remove parenthetical)
+function shortName(name) {
+  return name.replace(/\s*\(.*?\)/g, '').trim();
+}
+
+// Label layer
+var labelLayer = L.layerGroup().addTo(map);
+var labelsVisible = true;
+
+// Nr layer
+var nrLayer = L.layerGroup().addTo(map);
+var nrVisible = true;
+
+POLYGONS.forEach(function(p) {
+  var c = centroid(p.coords);
+  var nr = extractNr(p.name);
+
+  // Name label — offset slightly up so nr badge sits below
+  L.marker([c[0], c[1]], {
+    icon: L.divIcon({
+      className: 'field-label',
+      html: '<div class="field-label-inner">' + shortName(p.name) + '</div>',
+      iconSize: [110, 28],
+      iconAnchor: [55, -6]
+    }),
+    interactive: false, zIndexOffset: 100
+  }).addTo(labelLayer);
+
+  // Nr badge
+  if (nr) {
+    L.marker([c[0], c[1]], {
+      icon: L.divIcon({
+        className: 'field-nr',
+        html: '<div class="field-nr-inner">' + nr + '</div>',
+        iconSize: [22, 22],
+        iconAnchor: [11, 22]
+      }),
+      interactive: false, zIndexOffset: 200
+    }).addTo(nrLayer);
+  }
+});
+
+function toggleLabels() {
+  var btn = document.getElementById('btnLabels');
+  if (labelsVisible) {
+    map.removeLayer(labelLayer);
+    btn.innerHTML = '&#127991; Beschriftung ein';
+    btn.classList.add('off');
+  } else {
+    labelLayer.addTo(map);
+    btn.innerHTML = '&#127991; Beschriftung aus';
+    btn.classList.remove('off');
+  }
+  labelsVisible = !labelsVisible;
+}
+
+function toggleNr() {
+  var btn = document.getElementById('btnNr');
+  if (nrVisible) {
+    map.removeLayer(nrLayer);
+    btn.innerHTML = '&#11093; Feld-Nr ein';
+    btn.classList.add('off');
+  } else {
+    nrLayer.addTo(map);
+    btn.innerHTML = '&#11093; Feld-Nr aus';
+    btn.classList.remove('off');
+  }
+  nrVisible = !nrVisible;
+}
+</script>
+</body>
+</html>
